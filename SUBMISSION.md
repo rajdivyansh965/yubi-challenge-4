@@ -1,10 +1,10 @@
-# VoxGuard AI — Technical Report
+# Submission Report
 
-**Submission Header:** Problem 4: AI Voice Agent Safety & Invariant Verification
-**Candidate Name:** Divyansh Raj
-**Institution & Roll Identifier:** [VIT Bhopal | 23BCE11476]
-**GitHub Repository Link:** https://github.com/rajdivyansh965/yubi-challenge-4.git
-**Target Commit Hash:** `973c69ee5f1526688d67ee63e0d13d2590567102` (code commit; repo `HEAD` has final docs)
+- **Submission Header:** Problem 4: AI Voice Agent Safety & Invariant Verification
+- **Candidate Name:** Divyansh Raj
+- **Institution & Roll Identifier:** [VIT Bhopal | 23BCE11476]
+- **GitHub Repository Link:** https://github.com/rajdivyansh965/yubi-challenge-4.git
+- **Commit Hash:** `973c69ee5f1526688d67ee63e0d13d2590567102` (code commit; repo `HEAD` has final docs)
 
 ## 1. Problem Definition
 Autonomous voice agents handling ~100,000 calls daily can leak credentials, execute unauthenticated or unapproved transactions, or falsely reassure customers that failed backend actions succeeded. Transcript-only auditing fails because agents can hallucinate compliance. VoxGuard provides an independent, fail-closed validation framework that cross-checks dialogue against backend tool logs and approvals at scale.
@@ -41,7 +41,7 @@ Measured on **5,000 synthetic calls/run** in Docker (Python 3.12, Linux aarch64,
 - **Trade-offs:** Vanilla JS sacrifices component modularity for zero-build reliability; regex `simulated` mode guarantees sub-millisecond speed without `ANTHROPIC_API_KEY` at the cost of paraphrase recall; SQLite simplifies single-command deployment vs. multi-writer scaling.
 - **10x Scale Bottlenecks (1M calls/day, ~11.6 calls/s + bursts):** Synchronous DB writes (~10x slower than rule evaluation), SQLite single-writer locks, and LLM API latency/rate limits. **Remediation:** switch `VOXGUARD_DB` to pooled PostgreSQL, decouple ingestion behind Redis/Kafka worker replicas, and route only ambiguous/sampled calls to the LLM.
 
-## 8. AI Assistance Audit Log (Mandatory)
+## 8. AI Assistance Audit Log
 - **Tools used:** Antigravity / Gemini coding assistant.
 - **Diagnosed AI flaws & fixes:**
   1. `REFUND_001` in `default_policy.json` duplicated `tools` inside `params`, ignoring out-of-sample `settings.financial_tools` overrides; caught by `test_out_of_sample_custom_tools_generalize` and fixed by removing the duplicate list.
