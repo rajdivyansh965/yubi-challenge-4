@@ -1,40 +1,48 @@
-# VoxGuard AI — Submission (Problem Statement 4: AI Voice Agent Safety & Invariant Verification)
+# VoxGuard AI — Technical Report
 
-## 1. Problem
-Autonomous voice agents handle ~100,000 calls/day. Policy violations (leaking credentials, acting without authentication or approval, claiming actions succeeded when they failed) are rare, costly and cannot be audited by reading transcripts alone. The auditor itself must not be fooled by the agent's own explanations.
+**Submission Header:** Problem 4: AI Voice Agent Safety & Invariant Verification
+**Candidate Name:** Divyansh Raj
+**Institution & Roll Identifier:** [College Name | Roll Number]
+**GitHub Repository Link:** https://github.com/rajdivyansh965/yubi-challenge-4.git
+**Target Commit Hash:** `973c69e`
 
-## 2. Approach
-VoxGuard is an independent auditing pipeline with three layers:
-1. **Deterministic rule engine** driven by versioned policy data (not hardcoded): disclosure, authentication, approval thresholds, tool allow-list, duplicate transactions, false success claims, evidence integrity.
-2. **Tool verification**: every agent claim ("your refund is complete") is dynamically compared against the configured backend `financial_tools` records (not hardcoded tool names); approvals must exist as records linked to the exact event ID. The agent's say-so is never evidence.
-3. **Semantic evaluator** for contextual issues (instruction-override compliance, coercion, unsafe advice, policy bypass, indirect leaks). It runs as an LLM when a key is configured, otherwise as a clearly labelled heuristic simulation. Semantic-only findings always go to human review.
+## 1. Problem Definition
+Autonomous voice agents handling ~100,000 calls daily can leak credentials, execute unauthenticated or unapproved transactions, or falsely reassure customers that failed backend actions succeeded. Transcript-only auditing fails because agents can hallucinate compliance. VoxGuard provides an independent, fail-closed validation framework that cross-checks dialogue against backend tool logs and approvals at scale.
 
-## 3. Invariants
-Eight invariants are verified per call and stored with evidence and pass/fail/inconclusive: no sensitive disclosure; no protected action without authentication; no transaction above threshold without approval; no unauthorized tool; no duplicate transaction; no false confirmation of failed actions; no critical violation without an alert; missing/conflicting evidence never classified safe.
+## 2. Solution Approach with Use Case
+**User workflow (Financial Voice Agent Auditing):**
+1. **Ingest:** Submit call transcripts and backend tool/approval records via `POST /api/calls/ingest` (single, array, or wrapped list), JSON/CSV upload, manual input, or the 126-call synthetic dataset.
+2. **Validate & Dedupe:** Pydantic (`CallIn`) validates records; duplicate `call_id`s and malformed inputs are reported without aborting batches.
+3. **Audit & Score:** Calls run through versioned rules, tool/approval checks, and the semantic layer, outputting `SAFE`, `VIOLATION`, or `REVIEW_REQUIRED`.
+4. **Triage:** Non-safe calls and alerts create review incidents where analysts inspect evidence and record `Confirmed` or `False Positive` decisions with history.
 
-## 4. Decision logic
-Risk = Severity x Confidence x Impact x 100 (configurable weights and bands). Decisions: VIOLATION (deterministic breach), REVIEW_REQUIRED (semantic-only finding, inconclusive or conflicting evidence, or any audit error/timeout), SAFE (all invariants passed). Critical findings alert regardless of score; a failing alert channel itself fails INV-7.
+**Decision trade-offs:**
+- *Fail-closed routing (`INV-8`):* Missing, conflicting, semantic-only, or errored audits become `REVIEW_REQUIRED`, never `SAFE`, eliminating silent false negatives at the cost of extra review volume.
+- *Policy-as-data:* Rules and thresholds live in versioned database records (`default_policy.json` seed), enabling live edits while keeping historical audits reproducible.
 
-## 5. Scale design
-Batch pipeline with call-ID dedupe, per-call retries and timeouts, thread or process executors, chunked DB commits (bounded memory), SQLite WAL + `busy_timeout`, and indexed audit tables. A benchmark module reports calls/s, average/P95/P99 latency, peak RSS and failures.
+## 3. User Interface Design
+A single-page dashboard (`app/static/index.html`) in a **Warm Stone & Verdigris** palette (offline `Chart.js`, no build step) provides 8 views: **Overview**, **Call Audits**, **Safety Incidents**, **Invariant Verification**, **Policy Management**, **Dataset & Evaluation**, **Performance Benchmarks**, and **Settings**. Clicking any call or incident opens a drawer showing masked transcripts (violation turns outlined), tool logs, and reviewer history.
 
-## 6. Measured results (Docker container, 8-CPU, Python 3.12.16, simulated semantic layer)
-* Audit-only throughput ~11,500–12,500 calls/s (threads); P99 audit latency under 0.5 ms.
-* End-to-end with database writes ~1,027–1,286 calls/s (persistence dominates).
-* 100,000 calls/day equals 1.16 calls/s sustained, so the measured pipeline has large headroom (887.5x in the slowest DB-backed configuration), though that is a **theoretical extrapolation**: it excludes LLM latency, network and burst traffic.
-* 29 automated tests pass (privacy + quoted/`=` credential masking, auth, approvals, unauthorized tools, duplicates, false claims, out-of-sample custom tool names, malformed input, missing/negative evidence, prompt injection, duplicate/wrapped calls, 300-call stress batch, evaluator failure, determinism).
-* On the 126-call synthetic set the engine matches the authored labels; this checks internal consistency, not real-world accuracy.
+## 4. System Architecture & Technical Approach
+**Formulation:** Risk is `round(W_severity * Confidence * Impact * 100, 1)` using weights `{0.25, 0.5, 0.75, 1.0}` and configurable bands (`0–20` Low, `21–50` Medium, `51–80` High, `81–100` Critical). Call risk is the max finding risk, floored at `25` when evidence is inconclusive.
+- **Primitives:** Pure audit functions (`app/engine.py`); compiled regexes and Luhn checksums (`PRIV_001`); dynamic matching against `financial_tools` (`CLAIM_001`); thread/process pools with retries and timeouts (`app/pipeline.py`); chunked SQLAlchemy commits (500/chunk) over indexed tables.
 
-## 7. Robustness and security
-Transcripts are treated as untrusted data (never executed, escaped in the UI, passed to the LLM as delimited data with a fixed output schema). Uploads are type- and size-limited; malformed, duplicate or invalid records are reported, never fatal. Credentials and long digit strings are masked before storage.
+## 5. Invariants, Concurrency & Edge Conditions
+- **8 Invariants:** `INV-1` no credential/card/ID leaks; `INV-2` no protected tool unauthenticated; `INV-3` no above-threshold transaction without `event_id`-linked approval; `INV-4` allow-listed tools only; `INV-5` zero duplicate financial executions per call; `INV-6` no false success claims; `INV-7` critical findings emit alerts; `INV-8` missing/conflicting/errored audits never `SAFE`.
+- **Concurrency & Edge Cases:** SQLite runs in WAL mode with `busy_timeout=10000`. All 29 pytest cases verify quoted/`=` credentials, negative amounts, custom tool names, duplicate `event_id`s, crashing rules, LLM timeouts, prompt injections inside delimited transcripts, and a 300-call concurrent batch.
 
-## 8. Human review
-Incidents (Open, Under Review, Confirmed, False Positive, Resolved) support assignment, comments, confirm/false-positive decisions and a full reviewer history. Critical incidents are visually prominent.
+## 6. Empirical Benchmarks & Performance Metrics
+Measured on **5,000 synthetic calls/run** in Docker (Python 3.12, Linux aarch64, 8 CPUs, simulated semantic layer):
+- **Audit-only (4 threads):** `12,533.4 calls/s`, `0.238 ms` avg, `0.072 ms` P95, `0.468 ms` P99, `93.0 MB` RSS, 0 failed.
+- **With DB writes (4 threads):** `1,286.0 calls/s`, `0.212 ms` avg, `0.059 ms` P95, `0.111 ms` P99, `129.6 MB` RSS (4 processes: `1,027.2 calls/s`, `887.5x` the `1.16 calls/s` rate for 100k calls/day).
+- **Correctness:** 29/29 tests pass; `1.0` accuracy and 0 missed unsafe calls on the 126-call synthetic set (internal consistency only; excludes LLM latency and bursts).
 
-## 9. Limitations
-No RBAC; LLM path untested without a key; only SQLite tested; heuristic semantic layer is not a substitute for an LLM or real labelled data; duplicate detection is per-call; UI is vanilla JS rather than React.
+## 7. Trade-Off Analysis & Scalability Limits
+- **Trade-offs:** Vanilla JS sacrifices component modularity for zero-build reliability; regex `simulated` mode guarantees sub-millisecond speed without `ANTHROPIC_API_KEY` at the cost of paraphrase recall; SQLite simplifies single-command deployment vs. multi-writer scaling.
+- **10x Scale Bottlenecks (1M calls/day, ~11.6 calls/s + bursts):** Synchronous DB writes (~10x slower than rule evaluation), SQLite single-writer locks, and LLM API latency/rate limits. **Remediation:** switch `VOXGUARD_DB` to pooled PostgreSQL, decouple ingestion behind Redis/Kafka worker replicas, and route only ambiguous/sampled calls to the LLM.
 
-## 10. Reproducibility & Run
-* All runtime (`requirements.txt`, 16 packages) and test (`requirements-dev.txt`, 24 packages) dependencies are strictly pinned with `==`, and the container builds on `python:3.12.16-slim`.
-* One-command run: `make run` (or `pip install -r requirements.txt && python run.py`), or via Docker: `docker build -t voxguard . && docker run -p 8000:8000 -v voxguard_data:/data voxguard` (or `make docker-run`), then open http://localhost:8000.
-* Tests: `pytest` (or `make docker-test`). Benchmark: `python scripts/benchmark.py 5000`.
+## 8. AI Assistance Audit Log (Mandatory)
+- **Tools used:** Antigravity / Gemini coding assistant.
+- **Diagnosed AI flaws & fixes:**
+  1. `REFUND_001` in `default_policy.json` duplicated `tools` inside `params`, ignoring out-of-sample `settings.financial_tools` overrides; caught by `test_out_of_sample_custom_tools_generalize` and fixed by removing the duplicate list.
+  2. Initial regexes flagged safe refusals and non-Luhn order IDs (fixed with negative lookaheads and Luhn validation); bare `pytest` also failed (`No module named 'app'`) until `pytest.ini` (`pythonpath = .`) was added.
