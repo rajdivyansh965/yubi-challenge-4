@@ -1,0 +1,10 @@
+.git
+.pytest_cache
+__pycache__
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+.venv
+venv
+.DS_Store
