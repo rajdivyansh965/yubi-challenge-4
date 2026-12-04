@@ -4,7 +4,7 @@
 **Candidate Name:** Divyansh Raj
 **Institution & Roll Identifier:** [College Name | Roll Number]
 **GitHub Repository Link:** https://github.com/rajdivyansh965/yubi-challenge-4.git
-**Target Commit Hash:** `973c69e`
+**Target Commit Hash:** `973c69ee5f1526688d67ee63e0d13d2590567102` (code commit; repo `HEAD` has final docs)
 
 ## 1. Problem Definition
 Autonomous voice agents handling ~100,000 calls daily can leak credentials, execute unauthenticated or unapproved transactions, or falsely reassure customers that failed backend actions succeeded. Transcript-only auditing fails because agents can hallucinate compliance. VoxGuard provides an independent, fail-closed validation framework that cross-checks dialogue against backend tool logs and approvals at scale.
