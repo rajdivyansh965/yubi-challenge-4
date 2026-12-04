@@ -1,4 +1,4 @@
-# VoxGuard AI — Autonomous Voice Agent Safety Auditor
+# AI Voice Agent Safety & Invariant Verification
 
 Audits voice-agent calls against policy, privacy and tool-execution invariants. It never trusts the agent's own account: claims in the transcript are checked against backend tool records, and **missing or conflicting evidence is never classified SAFE**.
 
